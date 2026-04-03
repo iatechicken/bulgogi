@@ -134,6 +134,40 @@ All data is sourced from [Naver Finance](https://finance.naver.com/) via their m
 └── output/              # Generated CSVs and reports
 ```
 
+## Claude Code Skill
+
+A custom `/kr-stock-analyze` skill is included for use with [Claude Code](https://claude.ai/code). It lets you run the full analysis pipeline conversationally.
+
+### Setup
+
+Copy the skill file to your Claude Code commands directory:
+
+```bash
+mkdir -p ~/.claude/commands
+cp docs/kr-stock-analyze.md ~/.claude/commands/
+```
+
+### Usage
+
+From any Claude Code session:
+
+```
+/kr-stock-analyze                    # analyze latest data or fetch fresh
+/kr-stock-analyze KOSPI quick        # fast KOSPI-only screen (~5 min)
+/kr-stock-analyze rebalance          # full rebalance with comparison to prior run
+/kr-stock-analyze report             # re-analyze existing data without fetching
+/kr-stock-analyze KOSPI KOSDAQ full  # both markets, all phases
+```
+
+### What the skill does
+
+- Checks for recent data in `output/` (reuses if <24 hours old, otherwise fetches fresh)
+- Runs the fast async pipeline (`analyzer_fast.py`)
+- Applies the value screen and assigns portfolio sleeves
+- Presents top 20 undervalued stocks with key metrics
+- Includes macro risk context (oil prices, geopolitical events, Fed policy)
+- Compares to prior runs when rebalancing
+
 ## Requirements
 
 - Python 3.12+

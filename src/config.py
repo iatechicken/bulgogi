@@ -20,5 +20,7 @@ HEADERS = {
 # Historical price lookback
 PRICE_HISTORY_DAYS = 365 * 3  # 3 years for volatility/trend analysis
 
-# Output
-OUTPUT_DIR = "output"
+# Output — resolve relative to project root (one level up from src/)
+import os as _os
+_PROJECT_ROOT = _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__)))
+OUTPUT_DIR = _os.path.join(_PROJECT_ROOT, "output")

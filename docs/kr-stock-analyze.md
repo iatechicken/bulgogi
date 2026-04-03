@@ -51,11 +51,11 @@ When this skill is invoked, do the following:
 
 ### Key file locations
 - Project: `/Users/richardryu/Desktop/cantwo/kr-stock-analyzer/`
-- Fast pipeline: `analyzer_fast.py`
-- Rebalancer: `rebalance.py`
-- Original (slow): `analyzer.py`
+- Fast pipeline: `src/analyzer_fast.py`
+- Rebalancer: `src/rebalance.py`
+- Original (slow): `src/analyzer.py`
 - Output: `output/` directory
-- Config: `config.py` (thresholds, rate limits)
+- Config: `src/config.py` (thresholds, rate limits)
 
 ### Value screen criteria (from our analysis)
 - PER: 0–10 (cheap earnings)

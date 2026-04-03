@@ -17,47 +17,47 @@ A Python tool that screens KOSPI/KOSDAQ-listed Korean companies for undervalued 
 pip install -r requirements.txt
 
 # Fast async pipeline (~35 min for all KOSPI stocks above 100B KRW)
-python analyzer_fast.py --market KOSPI
+python src/analyzer_fast.py --market KOSPI
 
 # Original sequential pipeline
-python analyzer.py --market KOSPI
+python src/analyzer.py --market KOSPI
 
 # Periodic rebalance with comparison to prior run
-python rebalance.py --market KOSPI --compare output/prior_data.csv
+python src/rebalance.py --market KOSPI --compare output/prior_data.csv
 ```
 
 ## Pipelines
 
-### `analyzer_fast.py` (recommended)
+### `src/analyzer_fast.py` (recommended)
 
 Async pipeline using `aiohttp` with concurrent workers. ~12x faster than the original.
 
 ```bash
-python analyzer_fast.py                                  # both markets, default settings
-python analyzer_fast.py --market KOSPI                   # KOSPI only
-python analyzer_fast.py --market KOSPI --workers 10      # more concurrency
-python analyzer_fast.py --min-cap 5000                   # 5000억 KRW minimum
-python analyzer_fast.py --skip-prices                    # skip price history (~5 min)
-python analyzer_fast.py --price-days 730                 # 2 years of price history
+python src/analyzer_fast.py                                  # both markets, default settings
+python src/analyzer_fast.py --market KOSPI                   # KOSPI only
+python src/analyzer_fast.py --market KOSPI --workers 10      # more concurrency
+python src/analyzer_fast.py --min-cap 5000                   # 5000억 KRW minimum
+python src/analyzer_fast.py --skip-prices                    # skip price history (~5 min)
+python src/analyzer_fast.py --price-days 730                 # 2 years of price history
 ```
 
-### `analyzer.py` (original)
+### `src/analyzer.py` (original)
 
 Sequential pipeline, one request at a time with 1-second delays. Slower but simpler.
 
 ```bash
-python analyzer.py --market KOSPI
-python analyzer.py --market KOSPI --skip-prices --skip-financials  # screening + fundamentals only
+python src/analyzer.py --market KOSPI
+python src/analyzer.py --market KOSPI --skip-prices --skip-financials  # screening + fundamentals only
 ```
 
-### `rebalance.py`
+### `src/rebalance.py`
 
 Runs the fast pipeline, applies the value screen, assigns portfolio sleeves, and generates a report.
 
 ```bash
-python rebalance.py --market KOSPI                          # full rebalance
-python rebalance.py --dry-run                               # screen only, no prices
-python rebalance.py --compare output/prior_data.csv         # diff vs previous run
+python src/rebalance.py --market KOSPI                          # full rebalance
+python src/rebalance.py --dry-run                               # screen only, no prices
+python src/rebalance.py --compare output/prior_data.csv         # diff vs previous run
 ```
 
 ## Value Screen Criteria
@@ -115,28 +115,33 @@ All data is sourced from [Naver Finance](https://finance.naver.com/) via their m
 
 | Pipeline | KOSPI (1,125 stocks) | Both markets (~1,960 stocks) |
 |----------|---------------------|------------------------------|
-| `analyzer.py` (sequential) | ~3-7 hours | ~6-12 hours |
-| `analyzer_fast.py` (async, 5 workers) | ~35 min | ~60 min |
-| `analyzer_fast.py --skip-prices` | ~5 min | ~10 min |
+| `src/analyzer.py` (sequential) | ~3-7 hours | ~6-12 hours |
+| `src/analyzer_fast.py` (async, 5 workers) | ~35 min | ~60 min |
+| `src/analyzer_fast.py --skip-prices` | ~5 min | ~10 min |
 
 ## Project Structure
 
 ```
-├── analyzer.py          # Original sequential pipeline
-├── analyzer_fast.py     # Fast async pipeline (recommended)
-├── rebalance.py         # Periodic rebalancer + report generator
-├── screener.py          # Phase 1: market cap screening
-├── fundamentals.py      # Phase 2: per-stock fundamentals
-├── financials.py        # Phase 3: financial statements
-├── prices.py            # Phase 4: price history + volatility
-├── config.py            # Thresholds and API configuration
-├── requirements.txt     # Python dependencies
-└── output/              # Generated CSVs and reports
+├── src/
+│   ├── __init__.py          # Package init
+│   ├── analyzer.py          # Original sequential pipeline
+│   ├── analyzer_fast.py     # Fast async pipeline (recommended)
+│   ├── rebalance.py         # Periodic rebalancer + report generator
+│   ├── screener.py          # Phase 1: market cap screening
+│   ├── fundamentals.py      # Phase 2: per-stock fundamentals
+│   ├── financials.py        # Phase 3: financial statements
+│   ├── prices.py            # Phase 4: price history + volatility
+│   └── config.py            # Thresholds and API configuration
+├── docs/
+│   └── kr-stock-analyze.md  # Claude Code skill definition
+├── output/                  # Generated CSVs and reports
+├── requirements.txt         # Python dependencies
+└── README.md
 ```
 
 ## Claude Code Skill
 
-A custom `/kr-stock-analyze` skill is included for use with [Claude Code](https://claude.ai/code). It lets you run the full analysis pipeline conversationally.
+A custom `/kr-stock-analyze` skill is included for use with [Claude Code](https://claude.ai/code). It lets you run the full analysis pipeline conversationally from any Claude Code session.
 
 ### Setup
 
@@ -161,12 +166,12 @@ From any Claude Code session:
 
 ### What the skill does
 
-- Checks for recent data in `output/` (reuses if <24 hours old, otherwise fetches fresh)
-- Runs the fast async pipeline (`analyzer_fast.py`)
-- Applies the value screen and assigns portfolio sleeves
-- Presents top 20 undervalued stocks with key metrics
-- Includes macro risk context (oil prices, geopolitical events, Fed policy)
-- Compares to prior runs when rebalancing
+1. Checks for recent data in `output/` — reuses if less than 24 hours old, otherwise fetches fresh
+2. Runs the fast async pipeline (`src/analyzer_fast.py`)
+3. Applies the value screen and assigns portfolio sleeves (A: Momentum, B: Quality, C: Dividend)
+4. Presents the top 20 undervalued stocks with key metrics (PER, PBR, ROE, margins, dividend yield)
+5. Searches for current macro risk context (oil prices, geopolitical events, Fed policy, KRW/USD)
+6. When rebalancing, compares to prior runs — shows stocks added, removed, and biggest metric changes
 
 ## Requirements
 

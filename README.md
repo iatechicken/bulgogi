@@ -135,9 +135,29 @@ All data is sourced from [Naver Finance](https://finance.naver.com/) via their m
 ├── docs/
 │   └── kr-stock-analyze.md  # Claude Code skill definition
 ├── output/                  # Generated CSVs and reports
+│   ├── YYYYMMDD_kospi_raw.csv
+│   ├── YYYYMMDD_kosdaq_raw.csv
+│   ├── YYYYMMDD_all_raw.csv
+│   ├── YYYYMMDD_all_undervalued.csv
+│   ├── YYYYMMDD_all_portfolio.csv
+│   └── YYYYMMDD_report.md
 ├── requirements.txt         # Python dependencies
 └── README.md
 ```
+
+### Output file naming convention
+
+All output files are prefixed with `YYYYMMDD_` (date of data fetch):
+
+| Pattern | Contents |
+|---------|----------|
+| `YYYYMMDD_kospi_raw.csv` | Full KOSPI dataset (44 columns) |
+| `YYYYMMDD_kosdaq_raw.csv` | Full KOSDAQ dataset (44 columns) |
+| `YYYYMMDD_all_raw.csv` | Combined KOSPI + KOSDAQ |
+| `YYYYMMDD_all_undervalued.csv` | Stocks passing value screen |
+| `YYYYMMDD_all_portfolio.csv` | Value picks with sleeve assignments |
+| `YYYYMMDD_kosdaq_undervalued.csv` | KOSDAQ-only value picks |
+| `YYYYMMDD_report.md` | Full investment report |
 
 ## Claude Code Skill
 
@@ -173,10 +193,47 @@ From any Claude Code session:
 5. Searches for current macro risk context (oil prices, geopolitical events, Fed policy, KRW/USD)
 6. When rebalancing, compares to prior runs — shows stocks added, removed, and biggest metric changes
 
+## Rebalance Schedule
+
+### When to re-run
+
+| Frequency | What to run | Why |
+|-----------|-------------|-----|
+| **Weekly (Sunday evening KST)** | `--skip-prices` quick screen | Catch earnings surprises, dividend changes |
+| **Quarterly (after earnings season)** | Full run with prices | Financial statements update quarterly; rebalance portfolio |
+| **On major events** | Full run | Oil spike >10%, Fed rate decision, geopolitical shock |
+
+Korean earnings seasons: **mid-February** (Q4), **mid-May** (Q1), **mid-August** (Q2), **mid-November** (Q3). Run the full pipeline 1-2 weeks after each.
+
+### Background command to prepare data for Claude Code analysis
+
+Run this in your terminal before starting a Claude Code session. It fetches fresh data for both markets and leaves the CSVs ready for `/kr-stock-analyze report`:
+
+```bash
+cd /Users/richardryu/Desktop/cantwo/kr-stock-analyzer && \
+DATE=$(date +%Y%m%d) && \
+python3 src/analyzer_fast.py --market KOSPI --workers 5 --output ${DATE}_kospi_raw.csv && \
+python3 src/analyzer_fast.py --market KOSDAQ --workers 5 --output ${DATE}_kosdaq_raw.csv && \
+python3 -c "
+import pandas as pd, os
+d = '${DATE}'
+kospi = pd.read_csv(f'output/{d}_kospi_raw.csv')
+kosdaq = pd.read_csv(f'output/{d}_kosdaq_raw.csv')
+assert kospi.shape[1] >= 40, f'KOSPI incomplete: {kospi.shape[1]} cols'
+assert kosdaq.shape[1] >= 40, f'KOSDAQ incomplete: {kosdaq.shape[1]} cols'
+combined = pd.concat([kospi, kosdaq], ignore_index=True)
+combined.to_csv(f'output/{d}_all_raw.csv', index=False, encoding='utf-8-sig')
+print(f'OK: {len(kospi)} KOSPI + {len(kosdaq)} KOSDAQ = {len(combined)} total, {combined.shape[1]} columns')
+" && \
+echo "Data ready. Open Claude Code and run: /kr-stock-analyze report"
+```
+
+Total time: ~10 minutes for both markets. Then open Claude Code and run `/kr-stock-analyze report` for analysis.
+
 ## Requirements
 
 - Python 3.12+
-- Dependencies: `pandas`, `requests`, `numpy`, `aiohttp`
+- Dependencies: `pandas`, `requests`, `numpy`, `aiohttp`, `certifi`
 
 ## Disclaimer
 

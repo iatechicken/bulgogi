@@ -101,6 +101,40 @@ When this skill is invoked, do the following:
 - Output: `output/` directory
 - Config: `src/config.py` (thresholds, rate limits)
 
+### Output file naming convention
+Files are named `YYYYMMDD_<market>_<type>.csv`:
+- `YYYYMMDD_kospi_raw.csv` / `YYYYMMDD_kosdaq_raw.csv` — full per-market data
+- `YYYYMMDD_all_raw.csv` — combined
+- `YYYYMMDD_all_undervalued.csv` — value screen results
+- `YYYYMMDD_all_portfolio.csv` — with sleeve assignments
+- `YYYYMMDD_report.md` — investment report
+
+### Rebalance schedule
+- **Weekly (Sunday evening KST)**: quick `--skip-prices` screen for earnings surprises
+- **Quarterly (after earnings season)**: full run with prices, rebalance portfolio
+  - Korean earnings seasons: mid-Feb (Q4), mid-May (Q1), mid-Aug (Q2), mid-Nov (Q3)
+- **On major events**: oil spike >10%, Fed rate decision, geopolitical shock
+
+### Background command for user to prepare data before a Claude session
+The user can run this in terminal before opening Claude Code:
+```bash
+cd /Users/richardryu/Desktop/cantwo/kr-stock-analyzer && \
+DATE=$(date +%Y%m%d) && \
+python3 src/analyzer_fast.py --market KOSPI --workers 5 --output ${DATE}_kospi_raw.csv && \
+python3 src/analyzer_fast.py --market KOSDAQ --workers 5 --output ${DATE}_kosdaq_raw.csv && \
+python3 -c "
+import pandas as pd
+d = '${DATE}'
+kospi = pd.read_csv(f'output/{d}_kospi_raw.csv')
+kosdaq = pd.read_csv(f'output/{d}_kosdaq_raw.csv')
+assert kospi.shape[1] >= 40 and kosdaq.shape[1] >= 40
+combined = pd.concat([kospi, kosdaq], ignore_index=True)
+combined.to_csv(f'output/{d}_all_raw.csv', index=False, encoding='utf-8-sig')
+print(f'OK: {len(combined)} stocks, {combined.shape[1]} columns')
+"
+```
+Then: `/kr-stock-analyze report` to analyze without re-fetching.
+
 ### Known issues and fixes
 - **SSL cert failure with aiohttp on macOS Python 3.14**: aiohttp doesn't use system certs. Fix: `pip install certifi` and use `ssl.create_default_context(cafile=certifi.where())` in TCPConnector. Already patched in `analyzer_fast.py`.
 - **Silent failures**: aiohttp errors are caught and retried, but if SSL is broken ALL requests fail silently, producing a 7-column CSV (Phase 1 only). Always validate column count after a run.

@@ -3,3 +3,4 @@ __pycache__/
 output/*.csv
 output/*.txt
 .env
+.DS_Store

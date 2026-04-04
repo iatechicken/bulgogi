@@ -20,11 +20,17 @@ import os
 import time
 from datetime import datetime
 
+import ssl
+
 import aiohttp
+import certifi
 import numpy as np
 import pandas as pd
 
 from config import MIN_MARKET_CAP, OUTPUT_DIR, NAVER_API_BASE, HEADERS
+
+# SSL context using certifi bundle (fixes macOS Python 3.14 cert issues)
+SSL_CTX = ssl.create_default_context(cafile=certifi.where())
 
 DEFAULT_WORKERS = 5
 DEFAULT_PRICE_DAYS = 365
@@ -179,7 +185,7 @@ async def fetch_fundamentals_and_financials(
     tickers: list[str], workers: int = DEFAULT_WORKERS,
 ) -> pd.DataFrame:
     semaphore = asyncio.Semaphore(workers)
-    connector = aiohttp.TCPConnector(limit=workers, keepalive_timeout=30)
+    connector = aiohttp.TCPConnector(limit=workers, keepalive_timeout=30, ssl=SSL_CTX)
     async with aiohttp.ClientSession(headers=HEADERS, connector=connector) as session:
         tasks = [_fetch_one_stock(session, t, semaphore) for t in tickers]
         results = []
@@ -257,7 +263,7 @@ async def fetch_prices_async(
     workers: int = DEFAULT_WORKERS,
 ) -> pd.DataFrame:
     semaphore = asyncio.Semaphore(workers)
-    connector = aiohttp.TCPConnector(limit=workers, keepalive_timeout=30)
+    connector = aiohttp.TCPConnector(limit=workers, keepalive_timeout=30, ssl=SSL_CTX)
     async with aiohttp.ClientSession(headers=HEADERS, connector=connector) as session:
         tasks = [_fetch_price_one(session, t, days, semaphore) for t in tickers]
         results = []
